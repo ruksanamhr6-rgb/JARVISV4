@@ -1,0 +1,48 @@
+name: Inspect JARVIS project archive
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "JARVIS_v0_4.zip"
+      - ".github/workflows/inspect-archive.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect and extract project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s JARVIS_v0_4.zip
+          echo "=== ZIP CONTENTS ==="
+          unzip -l JARVIS_v0_4.zip | tail -n +4 | head -n 160
+          mkdir -p extracted
+          unzip -q JARVIS_v0_4.zip -d extracted
+          echo "=== PROJECT FILE TREE ==="
+          find extracted -maxdepth 5 -type f \
+            | grep -Ev '/(\.git|build|\.gradle)/' \
+            | sort | head -n 300
+          echo "=== BUILD FILES ==="
+          find extracted -type f \( \
+            -name 'settings.gradle' -o -name 'settings.gradle.kts' -o \
+            -name 'build.gradle' -o -name 'build.gradle.kts' -o \
+            -name 'gradle.properties' -o -name 'gradle-wrapper.properties' -o \
+            -name 'AndroidManifest.xml' \
+            \) -not -path '*/build/*' -print
+          while IFS= read -r f; do
+            echo "===== $f ====="
+            sed -n '1,220p' "$f"
+          done < <(find extracted -type f \( \
+            -name 'settings.gradle' -o -name 'settings.gradle.kts' -o \
+            -name 'build.gradle' -o -name 'build.gradle.kts' -o \
+            -name 'gradle.properties' -o -name 'gradle-wrapper.properties' -o \
+            -name 'AndroidManifest.xml' \
+            \) -not -path '*/build/*' | sort)
