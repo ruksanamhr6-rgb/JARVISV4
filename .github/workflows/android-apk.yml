@@ -42,107 +42,19 @@ jobs:
               package_line = "package com.example.jarvis"
               if package_line not in code:
                   raise SystemExit("Could not locate MainActivity package declaration")
-              code = code.replace(package_line, package_line + "\\n\\n" + missing_import, 1)
+              code = code.replace(package_line, package_line + "\\n\\n" + missing_import + "\\n", 1)
               source.write_text(code)
           PY
-          grep -q '^import androidx.compose.foundation.layout.statusBarsPadding      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Locate preinstalled Android SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
-          test -x "$SDKMANAGER"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "SDKMANAGER_PATH=$SDKMANAGER" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-
-      - name: Install Android 14 SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          yes | "$SDKMANAGER_PATH" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER_PATH" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Run unit tests
-        working-directory: JARVIS/android
-        run: gradle --no-daemon --stacktrace testDebugUnitTest
-
-      - name: Build debug APK
-        working-directory: JARVIS/android
-        run: gradle --no-daemon --stacktrace assembleDebug
-
-      - name: Validate APK package
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="JARVIS/android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          file "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.example.jarvis'|application-label:"
-          sha256sum "$APK"
-
-      - name: Install and launch on Android 14 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none"
-          emulator-boot-timeout: 600
-          script: |
-            adb wait-for-device
-            adb shell getprop sys.boot_completed | grep -q 1
-            adb install -r JARVIS/android/app/build/outputs/apk/debug/app-debug.apk
-            adb logcat -c
-            adb shell am force-stop com.example.jarvis
-            adb shell am start -n com.example.jarvis/.MainActivity
-            sleep 8
-            adb shell pidof com.example.jarvis
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'com.example.jarvis'
-            adb logcat -d -s AndroidRuntime:E > /tmp/jarvis-runtime.log
-            ! grep -q 'FATAL EXCEPTION' /tmp/jarvis-runtime.log
-
-      - name: Upload verified debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: jarvis-v0.4-verified-apk
-          path: JARVIS/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload failure diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jarvis-v0.4-build-diagnostics
-          path: |
-            JARVIS/android/app/build/reports/
-            JARVIS/android/app/build/test-results/
-          if-no-files-found: ignore
-          retention-days: 7
- JARVIS/android/app/src/main/java/com/example/jarvis/MainActivity.kt
+          grep -q '^import androidx.compose.foundation.layout.statusBarsPadding$' JARVIS/android/app/src/main/java/com/example/jarvis/MainActivity.kt
           rm -f JARVIS_v0_4.zip
           zip -qr JARVIS_v0_4.zip JARVIS
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add JARVIS_v0_4.zip
-          git commit -m "Fix missing Compose status bar import in JARVIS v0.4"
-          git push
+          if ! git diff --quiet -- JARVIS_v0_4.zip; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add JARVIS_v0_4.zip
+            git commit -m "Fix missing Compose status bar import in JARVIS v0.4"
+            git push
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
