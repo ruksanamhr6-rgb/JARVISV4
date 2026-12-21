@@ -107,6 +107,9 @@ jobs:
 
       - name: Install and launch on Android 14 emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub's Linux runner has no KVM; allow the emulator's TCG CPU backend.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           target: google_apis
