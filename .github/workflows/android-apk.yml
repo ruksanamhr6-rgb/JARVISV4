@@ -42,7 +42,7 @@ jobs:
               package_line = "package com.example.jarvis"
               if package_line not in code:
                   raise SystemExit("Could not locate MainActivity package declaration")
-              code = code.replace(package_line, package_line + "\\n\\n" + missing_import + "\\n", 1)
+              code = code.replace(package_line, package_line + chr(10) + chr(10) + missing_import + chr(10), 1)
               source.write_text(code)
           PY
           grep -q '^import androidx.compose.foundation.layout.statusBarsPadding$' JARVIS/android/app/src/main/java/com/example/jarvis/MainActivity.kt
