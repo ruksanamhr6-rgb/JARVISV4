@@ -46,3 +46,9 @@ jobs:
             -name 'gradle.properties' -o -name 'gradle-wrapper.properties' -o \
             -name 'AndroidManifest.xml' \
             \) -not -path '*/build/*' | sort)
+          for f in extracted/JARVIS/.github/workflows/android-build.yml extracted/JARVIS/README.md extracted/JARVIS/docs/V0_4_NOTES.md; do
+            if [ -f "$f" ]; then
+              echo "===== $f ====="
+              sed -n '1,240p' "$f"
+            fi
+          done
